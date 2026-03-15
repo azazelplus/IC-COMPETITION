@@ -2,7 +2,7 @@
 #define ROM_OFFSET 0x30000000
 
 #define CONFIG_MAX_TIME 0
-#define CONFIG_MAX_INST 20
+#define CONFIG_MAX_INST 0
 
 // #define CONFIG_SDB 1
 // #define CONFIG_LOG 1

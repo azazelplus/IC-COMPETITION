@@ -34,7 +34,7 @@ endif
 VERILATOR_FLAG += --top-module Top
 
 VERILATOR_SIM_OUTPUT_PATH ?= $(VERILATOR_BUILD_DIR)
-VERILATOR_SIM_IMAGE ?= /home/ban/ic-competiton/alu-tests/build/alutest-riscv32e-ysyxsoc.bin
+VERILATOR_SIM_IMAGE ?= /home/zzj/prj/ic-competition2/alu-tests/build/alutest-riscv32e-ysyxsoc.bin
 
 ifneq ($(VERILATOR_SIM_REF_SO),)
 VERILATOR_SIM_ARGS += --diff=$(VERILATOR_SIM_REF_SO)

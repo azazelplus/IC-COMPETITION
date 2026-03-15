@@ -1,6 +1,6 @@
 NAME = alutest
 SRCS = build/alu_test.c
-include $(AM_HOME)/Makefile
+include /home/zzj/prj/ic-competition2/abstract-machine/Makefile
 
 GENERATOR = build/gen_alu_test
 
