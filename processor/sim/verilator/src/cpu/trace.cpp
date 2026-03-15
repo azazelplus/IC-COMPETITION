@@ -4,110 +4,203 @@
 #include "VTop.h"
 #include "verilated.h"
 #include <cassert>
+#include <cstring>
 
 extern VTop *top;
 
-inst_trace_info_t inst_fifo[NR_STAGE] = {};
+inst_trace_info_t inst_fifo[TRACE_BUFFER_SIZE] = {};
 inst_trace_info_t *retired_inst = nullptr;
+static uint64_t inst_last_seen[TRACE_BUFFER_SIZE] = {};
 
-// 追踪指令是否完成了写回阶段
-static bool inst_end_flag;
+static constexpr uint64_t kTraceEntryTimeout = 4096;
 
-// 如果当前阶段有指令，则本周期处理这个指令
-// 否则检查其它阶段有没有已经完成了前一个阶段但还没有进入当前阶段的指令
-// 如果有则切换到当前阶段并处理这个指令
-static inst_trace_info_t *switch_stage(enum stage_t from, enum stage_t to) {
-  for (int i = 0; i < NR_STAGE; i++) {
-    if (inst_fifo[i].stage == to) {
-      return &inst_fifo[i];
+static inline int inst_index(inst_trace_info_t *inst) {
+  return static_cast<int>(inst - inst_fifo);
+}
+
+static inline void clear_inst(inst_trace_info_t *inst) {
+  int idx = inst_index(inst);
+  memset(inst, 0, sizeof(*inst));
+  inst->stage = Invalid;
+  inst->state = Stall;
+  inst->type = Other;
+  inst_last_seen[idx] = 0;
+}
+
+static inline void touch_inst(inst_trace_info_t *inst) {
+  inst_last_seen[inst_index(inst)] = cycles;
+}
+
+static void reclaim_stale_insts() {
+  for (int i = 0; i < TRACE_BUFFER_SIZE; i++) {
+    if (inst_fifo[i].stage == Invalid || &inst_fifo[i] == retired_inst) {
+      continue;
+    }
+    if (inst_last_seen[i] == 0) {
+      continue;
+    }
+    if (cycles - inst_last_seen[i] > kTraceEntryTimeout) {
+      clear_inst(&inst_fifo[i]);
     }
   }
-  for (int i = 0; i < NR_STAGE; i++) {
-    if (inst_fifo[i].stage == from && inst_fifo[i].state == Stall) {
-      inst_fifo[i].stage = to;
-      inst_fifo[i].state = Running;
+}
+
+static inst_trace_info_t *find_inst(uint64_t inst_id) {
+  for (int i = 0; i < TRACE_BUFFER_SIZE; i++) {
+    if (inst_fifo[i].stage != Invalid && inst_fifo[i].inst_id == inst_id) {
       return &inst_fifo[i];
     }
   }
   return nullptr;
 }
 
-static inline void wbtrace() {
-  uint8_t end = top->io_wbDebugInfo_end;
-  inst_trace_info_t *hit_inst_entry = switch_stage(LS, WB);
-  if (hit_inst_entry == nullptr) {
-    return;
+static inst_trace_info_t *alloc_inst(uint64_t inst_id) {
+  inst_trace_info_t *inst = find_inst(inst_id);
+  if (inst != nullptr) {
+    return inst;
   }
-  if (hit_inst_entry->state == Running) {
-    hit_inst_entry->stage_cost[WB]++;
-    if (end) {
-      hit_inst_entry->state = Stall;
-      retired_inst = hit_inst_entry;
+  for (int i = 0; i < TRACE_BUFFER_SIZE; i++) {
+    if (inst_fifo[i].stage == Invalid) {
+      clear_inst(&inst_fifo[i]);
+      inst_fifo[i].inst_id = inst_id;
+      touch_inst(&inst_fifo[i]);
+      return &inst_fifo[i];
     }
   }
+  reclaim_stale_insts();
+  for (int i = 0; i < TRACE_BUFFER_SIZE; i++) {
+    if (inst_fifo[i].stage == Invalid) {
+      clear_inst(&inst_fifo[i]);
+      inst_fifo[i].inst_id = inst_id;
+      touch_inst(&inst_fifo[i]);
+      return &inst_fifo[i];
+    }
+  }
+  Assert(0, "No free trace entry for inst_id=%lu", inst_id);
+  return nullptr;
 }
+
+static inline void wbtrace() {
+  if (!top->io_wbDebugInfo_end) {
+    return;
+  }
+
+  inst_trace_info_t *inst = find_inst(top->io_wbDebugInfo_inst_id);
+  if (inst == nullptr || inst->stage != LS || inst->state != Stall) {
+    return;
+  }
+
+  touch_inst(inst);
+  inst->stage = WB;
+  inst->state = Running;
+  inst->stage_cost[WB]++;
+  inst->state = Stall;
+  retired_inst = inst;
+}
+
 static inline void lstrace() {
+  uint64_t inst_id = top->io_lsDebugInfo_inst_id;
+  uint8_t begin = top->io_lsDebugInfo_begin;
   uint8_t end = top->io_lsDebugInfo_end;
-  inst_trace_info_t *hit_inst_entry = switch_stage(EX, LS);
-  if (hit_inst_entry == nullptr)
+  inst_trace_info_t *inst = find_inst(inst_id);
+
+  if (inst == nullptr) {
     return;
-  if (hit_inst_entry->state == Running) {
-    hit_inst_entry->stage_cost[LS]++;
-    if (end)
-      hit_inst_entry->state = Stall;
+  }
+
+  if (begin) {
+    touch_inst(inst);
+    if (inst->stage == EX && inst->state == Stall) {
+      inst->stage = LS;
+      inst->state = Running;
+    }
+  }
+
+  if (inst->stage == LS && inst->state == Running) {
+    touch_inst(inst);
+    inst->stage_cost[LS]++;
+    if (end) {
+      inst->state = Stall;
+    }
+    return;
+  }
+
+  if (!begin && end && inst->stage == EX && inst->state == Stall) {
+    touch_inst(inst);
+    inst->stage = LS;
+    inst->state = Stall;
+    inst->stage_cost[LS]++;
   }
 }
+
 static inline void extrace() {
-  uint8_t end = top->io_exDebugInfo_end;
-  inst_trace_info_t *hit_inst_entry = switch_stage(ID, EX);
-  if (hit_inst_entry == nullptr)
+  if (!top->io_exDebugInfo_begin || !top->io_exDebugInfo_end) {
     return;
-  if (hit_inst_entry->state == Running) {
-    hit_inst_entry->stage_cost[EX]++;
-    if (end)
-      hit_inst_entry->state = Stall;
   }
+
+  inst_trace_info_t *inst = find_inst(top->io_exDebugInfo_inst_id);
+  if (inst == nullptr || inst->stage != ID || inst->state != Stall) {
+    return;
+  }
+
+  touch_inst(inst);
+  inst->stage = EX;
+  inst->state = Running;
+  inst->stage_cost[EX]++;
+  inst->state = Stall;
 }
+
 static inline void idtrace() {
-  uint8_t end = top->io_idDebugInfo_end;
-  inst_trace_info_t *hit_inst_entry = switch_stage(IF, ID);
-  if (hit_inst_entry == nullptr)
+  if (!top->io_idDebugInfo_begin || !top->io_idDebugInfo_end) {
     return;
-  if (hit_inst_entry->state == Running) {
-    hit_inst_entry->stage_cost[ID]++;
-    if (end)
-      hit_inst_entry->state = Stall;
   }
+
+  inst_trace_info_t *inst = find_inst(top->io_idDebugInfo_inst_id);
+  if (inst == nullptr || inst->stage != IF || inst->state != Stall) {
+    return;
+  }
+
+  touch_inst(inst);
+  inst->stage = ID;
+  inst->state = Running;
+  inst->stage_cost[ID]++;
+  inst->state = Stall;
 }
+
 static inline void iftrace() {
+  uint64_t inst_id = top->io_ifDebugInfo_inst_id;
   uint8_t begin = top->io_ifDebugInfo_begin;
   uint8_t end = top->io_ifDebugInfo_end;
-  static inst_trace_info_t *hit_inst_entry = nullptr;
+  inst_trace_info_t *inst = find_inst(inst_id);
+
   if (begin) {
-    hit_inst_entry = switch_stage(Invalid, IF);
+    inst = alloc_inst(inst_id);
+    touch_inst(inst);
+    inst->stage = IF;
+    inst->state = Running;
+    inst->pc = 0;
+    inst->inst = 0;
   }
-  Assert(hit_inst_entry, "No inst in IF stage!");
-  if (hit_inst_entry->state == Running) {
-    hit_inst_entry->stage_cost[IF]++;
-    if (end) {
-      hit_inst_entry->state = Stall;
-      hit_inst_entry->pc = top->io_ifDebugInfo_pc;
-      hit_inst_entry->inst = top->io_ifDebugInfo_inst;
-    }
+
+  if (inst == nullptr || inst->stage != IF || inst->state != Running) {
+    return;
+  }
+
+  touch_inst(inst);
+  inst->stage_cost[IF]++;
+  if (end) {
+    inst->state = Stall;
+    inst->pc = top->io_ifDebugInfo_pc;
+    inst->inst = top->io_ifDebugInfo_inst;
   }
 }
 
 void trace_step() {
-  // 给上周期退休的指令打上无效标记
-  if (retired_inst) {
-    retired_inst->stage = Invalid;
-    retired_inst->stage_cost[IF] = 0;
-    retired_inst->stage_cost[ID] = 0;
-    retired_inst->stage_cost[EX] = 0;
-    retired_inst->stage_cost[LS] = 0;
-    retired_inst->stage_cost[WB] = 0;
+  if (retired_inst != nullptr) {
+    clear_inst(retired_inst);
     retired_inst = nullptr;
   }
+  reclaim_stale_insts();
   wbtrace();
   lstrace();
   extrace();

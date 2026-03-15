@@ -20,8 +20,10 @@ typedef struct {
   uint32_t stage_cost[NR_STAGE]; // 不同阶段消耗的周期数
 } inst_trace_info_t;
 
-// 流水线中同时存在多条指令的追踪信息，还包含一个退休指令，因此比真实阶段数多一个
-extern inst_trace_info_t inst_fifo[NR_STAGE];
+#define TRACE_BUFFER_SIZE 4096
+
+// 仿真侧的指令追踪缓冲区，允许容纳被flush但尚未回收的指令
+extern inst_trace_info_t inst_fifo[TRACE_BUFFER_SIZE];
 // 退休指令的追踪信息
 extern inst_trace_info_t *retired_inst;
 
