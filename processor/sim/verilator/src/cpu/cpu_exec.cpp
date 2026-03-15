@@ -41,11 +41,12 @@ void cpu_exec_inst() {
     if (retired_inst)
       break;
   }
+  /*
   if (retired_inst != nullptr)
     printf("Retired Inst: Cycles=%ld, PC=0x%08x, inst=0x%08x, ifcost=%d, "
            "memcost=%d\n",
            cycles, retired_inst->pc, retired_inst->inst,
-           retired_inst->stage_cost[IF], retired_inst->stage_cost[LS]);
+           retired_inst->stage_cost[IF], retired_inst->stage_cost[LS]);*/
   if (retired_inst != nullptr && retired_inst->inst == 0x0000006F) {
     set_engine_state(ENGINE_END, retired_inst->pc, 0);
   }
