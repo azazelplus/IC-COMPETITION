@@ -1,0 +1,13 @@
+# Whitelist mode: ignore everything by default.
+*
+
+!.gitignore
+!build.sbt
+!Makefile
+
+!src/
+!src/**
+!scripts/
+!scripts/**
+!sim/
+!sim/**
