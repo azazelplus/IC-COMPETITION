@@ -60,6 +60,7 @@ static void handle_interrupt(int sig) {
 void engine_init(int argc, char *argv[]) {
   parse_args(argc, argv);
   init_common_log(output_file_path);
+  init_inst_profile_log(output_file_path);
   init_cpu(output_file_path);
   init_rom(img_file);
 

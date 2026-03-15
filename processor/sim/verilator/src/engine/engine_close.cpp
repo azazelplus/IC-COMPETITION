@@ -15,5 +15,6 @@ void engine_close() {
                   ? ANSI_FMT("HIT GOOD TRAP", ANSI_FG_GREEN)
                   : ANSI_FMT("HIT BAD TRAP", ANSI_FG_RED))),
       engine_state.halt_pc);
+  close_inst_profile_log();
   close_common_log();
 }

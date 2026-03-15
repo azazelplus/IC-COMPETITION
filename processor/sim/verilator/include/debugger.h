@@ -5,6 +5,10 @@ void init_common_log(const char *log_file);
 void common_log_write(const char *format, ...);
 void close_common_log();
 
+void init_inst_profile_log(const char *log_file_path);
+void inst_profile_log_step();
+void close_inst_profile_log();
+
 void init_sdb();
 void sdb_step();
 void sdb_mainloop();

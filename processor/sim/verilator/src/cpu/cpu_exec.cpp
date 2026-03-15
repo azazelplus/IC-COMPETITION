@@ -1,5 +1,6 @@
 #include "common.h"
 #include "cpu.h"
+#include "debugger.h"
 #include "engine.h"
 #include "trace.h"
 #ifdef CONFIG_DEVICE
@@ -40,6 +41,9 @@ void cpu_exec_inst() {
     trace_step();
     if (retired_inst)
       break;
+  }
+  if (retired_inst != nullptr) {
+    inst_profile_log_step();
   }
   /*
   if (retired_inst != nullptr)
