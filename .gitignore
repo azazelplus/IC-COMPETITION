@@ -17,3 +17,4 @@ cpu-tests/build/
 !.gitignore
 !/cpu-tests/
 !/refc/
+!/doc/
