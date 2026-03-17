@@ -20,6 +20,7 @@ uint64_t instcnt = 0;
 void init_cpu(char *wave_file_path) {
   contextp = new VerilatedContext;
   top = new VTop{contextp};
+  top->io_debugReadAddress = 0;
 #ifdef CONFIG_WAVE
   assert(wave_file_path);
   tfp = new VerilatedFstC;

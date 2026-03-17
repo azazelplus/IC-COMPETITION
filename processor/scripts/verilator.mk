@@ -15,6 +15,9 @@ VERILATOR_VINC_DIR += $(VERILATOR_GEN_DIR)/verification/assume
 VERILATOR_VINC_DIR += $(VERILATOR_GEN_DIR)/verification/cover
 
 VERILATOR_CINC_DIR = $(ROOT_DIR)/sim/verilator/include $(VERILATOR_OBJ_DIR)
+IC_HOME ?= $(abspath $(ROOT_DIR)/..)
+REFC_DIR ?= $(IC_HOME)/refc
+REFC_REF_SO ?= $(REFC_DIR)/build/refc-ref.so
 VERILATOR_CSRC_DIR = $(ROOT_DIR)/sim/verilator/src
 VERILATOR_CSRC = $(shell find $(VERILATOR_CSRC_DIR) -type f \( -name "*.c" -o -name "*.cpp" \))
 
@@ -23,18 +26,32 @@ VERILATOR_FLAG += --trace-fst
 VERILATOR_FLAG += --exe
 VERILATOR_FLAG += --cc
 VERILATOR_FLAG += $(foreach d,$(VERILATOR_VINC_DIR),-I$(d))
+VERILATOR_CFLAGS += $(foreach d,$(VERILATOR_CINC_DIR),-I$(d))
+VERILATOR_LDFLAGS +=
+
+ifeq ($(diff),1)
+VERILATOR_SIM_REF_SO ?= $(REFC_REF_SO)
+endif
+
+ifneq ($(VERILATOR_SIM_REF_SO),)
+VERILATOR_CFLAGS += -DCONFIG_DIFFTEST=1
+VERILATOR_LDFLAGS += -ldl
+endif
 ifeq ($(gdb),1)
-VERILATOR_FLAG += --CFLAGS "-g -O0 $(foreach d,$(VERILATOR_CINC_DIR),-I$(d))"
-VERILATOR_FLAG += --LDFLAGS "-g"
+VERILATOR_FLAG += --CFLAGS "-g -O0 $(VERILATOR_CFLAGS)"
+VERILATOR_FLAG += --LDFLAGS "-g $(VERILATOR_LDFLAGS)"
 SIM_EXEC_CMD = gdb --args $(VERILATOR_BIN)
 else
-VERILATOR_FLAG += --CFLAGS "-O3 $(foreach d,$(VERILATOR_CINC_DIR),-I$(d))"
+VERILATOR_FLAG += --CFLAGS "-O3 $(VERILATOR_CFLAGS)"
+ifneq ($(strip $(VERILATOR_LDFLAGS)),)
+VERILATOR_FLAG += --LDFLAGS "$(VERILATOR_LDFLAGS)"
+endif
 SIM_EXEC_CMD = $(VERILATOR_BIN)
 endif
 VERILATOR_FLAG += --top-module Top
 
 VERILATOR_SIM_OUTPUT_PATH ?= $(VERILATOR_BUILD_DIR)
-VERILATOR_SIM_IMAGE ?= /home/zzj/prj/ic-competition2/alu-tests/build/alutest-riscv32e-ysyxsoc.bin
+VERILATOR_SIM_IMAGE ?= $(IC_HOME)/alu-tests/build/alutest-riscv32e-ysyxsoc.bin
 
 ifneq ($(VERILATOR_SIM_REF_SO),)
 VERILATOR_SIM_ARGS += --diff=$(VERILATOR_SIM_REF_SO)
@@ -57,7 +74,10 @@ verilator: $(VERILATOR_VSRC_LIST)
 		--Mdir $(VERILATOR_OBJ_DIR) -o $(VERILATOR_BIN)
 	make -C $(VERILATOR_OBJ_DIR) -f $(VERILATOR_BIN).mk
 
-verilator-sim: verilator
+$(REFC_REF_SO):
+	$(MAKE) -C $(REFC_DIR) ref-so
+
+verilator-sim: verilator $(if $(VERILATOR_SIM_REF_SO),$(REFC_REF_SO))
 	$(SIM_EXEC_CMD) $(VERILATOR_SIM_ARGS)
 
 .PHONY: verilator verilator-sim verilator-gdb $(VERILATOR_VSRC_LIST)

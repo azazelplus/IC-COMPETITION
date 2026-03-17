@@ -1,6 +1,7 @@
 #include "rom.h"
 
 uint8_t rom[ROM_SIZE];
+size_t rom_img_size = 0;
 
 void init_rom(char *img_file) {
   if (img_file == NULL) {
@@ -22,6 +23,7 @@ void init_rom(char *img_file) {
         0x0000006f  // jal zero, 0
     };
     memcpy(rom, default_img, sizeof(default_img));
+    rom_img_size = sizeof(default_img);
     return;
   }
 
@@ -38,6 +40,8 @@ void init_rom(char *img_file) {
     printf("Image size too large!\n");
     assert(0);
   }
+
+  rom_img_size = size;
 
   int ret = fread(rom, size, 1, fp);
   assert(ret == 1);

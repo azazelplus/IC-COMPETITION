@@ -7,3 +7,5 @@
 !/processor/
 
 !.gitignore
+!/cpu-tests/
+!/refc/

@@ -31,6 +31,7 @@ extern CPU_state cpu;
 void init_cpu(char *wave_file_path);
 void cpu_exec_cycle();
 void cpu_exec_inst();
+word_t cpu_get_gpr(int idx);
 void close_cpu();
 
 #endif

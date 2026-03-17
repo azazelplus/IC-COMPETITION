@@ -72,6 +72,7 @@ OBJDUMP   = $(CROSS_COMPILE)objdump
 OBJCOPY   = $(CROSS_COMPILE)objcopy
 READELF   = $(CROSS_COMPILE)readelf
 AM_MAKE := $(MAKE)
+export AM_HOME
 ifeq ($(BEAR),1)
 AM_MAKE := bear --output $(AM_HOME)/build/compile_commands.json -- $(MAKE)
 endif 

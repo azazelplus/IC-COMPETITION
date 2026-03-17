@@ -1,0 +1,6 @@
+[1;34m[/home/zzj/prj/ic-competition2/refc/src/engine.c:53 init_common_log] Log is written to /home/zzj/prj/ic-competition2/refc/build/common.log[0m
+[1;34m[/home/zzj/prj/ic-competition2/refc/src/memory.c:48 load_image] The image is ../cpu-tests/build/add-riscv32e-ysyxsoc.bin, size = 5160[0m
+[1;34m[/home/zzj/prj/ic-competition2/refc/src/engine.c:64 welcome] refc simulator started[0m
+[1;34m[/home/zzj/prj/ic-competition2/refc/src/engine.c:65 welcome] ROM [30000000, 3fffffff], RAM [a0000000, bfffffff][0m
+[1;34m[/home/zzj/prj/ic-competition2/refc/src/engine.c:68 welcome] Image: ../cpu-tests/build/add-riscv32e-ysyxsoc.bin[0m
+[1;34m[/home/zzj/prj/ic-competition2/refc/src/engine.c:126 engine_close] [1;32mHIT GOOD TRAP[0m at pc = 0xa0000264, insts = 6535[0m

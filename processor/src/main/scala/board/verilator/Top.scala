@@ -32,6 +32,8 @@ class Top extends Module {
     val exDebugInfo = Output(new EXDebugInfo)
     val lsDebugInfo = Output(new LSDebugInfo)
     val wbDebugInfo = Output(new WBDebugInfo)
+    val debugReadAddress = Input(UInt(Parameters.PhysicalRegisterAddrWidth))
+    val debugReadData = Output(UInt(Parameters.DataWidth))
   })
 
   val sync_reset = RegNext(reset.asBool) || reset.asBool
@@ -55,12 +57,13 @@ class Top extends Module {
 
   cpu.io.stall_flag_bus := false.B
   cpu.io.instruction_valid := true.B
-  cpu.io.debug_read_address := 0.U
+  cpu.io.debug_read_address := io.debugReadAddress
   bus_switch.io.slaves(0) <> uart.io.channels
   bus_switch.io.slaves(1) <> rom.io.channels
   bus_switch.io.slaves(5) <> ram.io.channels
 
   cpu.io.interrupt_flag := io.signalInterrupt
+  io.debugReadData := cpu.io.debug_read_data
   io.ifDebugInfo := cpu.io.ifDebugInfo
   io.idDebugInfo := cpu.io.idDebugInfo
   io.exDebugInfo := cpu.io.exDebugInfo

@@ -18,6 +18,13 @@ extern VTop *top;
 extern VerilatedFstC *tfp;
 #endif
 
+word_t cpu_get_gpr(int idx) {
+  Assert(idx >= 0 && idx < 32, "Invalid gpr index %d", idx);
+  top->io_debugReadAddress = idx;
+  top->eval();
+  return top->io_debugReadData;
+}
+
 void cpu_exec_cycle() {
   top->clock = 0;
   top->eval();
@@ -52,7 +59,7 @@ void cpu_exec_inst() {
            cycles, retired_inst->pc, retired_inst->inst,
            retired_inst->stage_cost[IF], retired_inst->stage_cost[LS]);*/
   if (retired_inst != nullptr && retired_inst->inst == 0x0000006F) {
-    set_engine_state(ENGINE_END, retired_inst->pc, 0);
+    set_engine_state(ENGINE_END, retired_inst->pc, cpu_get_gpr(10));
   }
   if (CONFIG_MAX_INST > 0 && instcnt > CONFIG_MAX_INST) {
     Log("Time out at instcnt = %ld", instcnt);
