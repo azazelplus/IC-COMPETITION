@@ -1,5 +1,13 @@
 /*
 
+cpu-tests/build/
+*.bin
+*.elf
+*.txt
+*.o
+*.d
+.result
+
 !/abstract-machine/
 !/am-kernels/
 !/alu-tests/
